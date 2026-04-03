@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Supply Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; text-align: center; padding: 15px; background-color: #f0f2f5; margin: 0;}
+    h2 { color: #333; }
+    #reader { width: 100%; max-width: 400px; margin: 0 auto; background: white; padding: 10px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);}
+    #status { margin-top: 15px; font-weight: bold; color: #555; height: 30px; font-size: 16px;}
+    .success { color: #28a745 !important; }
+    
+    .button-container { margin: 20px 0; }
+    button { background-color: #0078D4; color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2);}
+    button:hover { background-color: #005a9e; }
+    
+    #list-container { max-width: 400px; margin: 0 auto; background: white; border-radius: 8px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); text-align: left; }
+    #list-container h3 { margin-top: 0; font-size: 16px; border-bottom: 1px solid #ddd; padding-bottom: 10px; display: flex; justify-content: space-between;}
+    #list { list-style: none; padding: 0; margin: 0; max-height: 250px; overflow-y: auto; }
+    #list li { padding: 10px 0; border-bottom: 1px solid #eee; font-family: monospace; font-size: 14px; display: flex; justify-content: space-between;}
+    .time-stamp { color: #888; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <h2>Scan Consumables</h2>
+  
+  <div id="reader"></div>
+  <div id="status">Waiting for camera...</div>
+  
+  <div class="button-container">
+    <button onclick="downloadExcel()">📥 Download to Excel</button>
+  </div>
+
+  <div id="list-container">
+    <h3>
+      <span>Scanned Items</span>
+      <span id="scan-count">0</span>
+    </h3>
+    <ul id="list"></ul>
+  </div>
+
+  <script>
+    let scannedItems = []; // This array holds your data
+    let lastScanned = "";
+    let isProcessing = false;
+
+    // Format date for Excel (DD/MM/YYYY HH:MM:SS)
+    function getFormattedDate() {
+      const now = new Date();
+      return now.toLocaleString('en-GB'); 
+    }
+
+    function onScanSuccess(decodedText) {
+      if (decodedText === lastScanned || isProcessing) return; 
+
+      isProcessing = true;
+      lastScanned = decodedText;
+      let statusDiv = document.getElementById('status');
+      statusDiv.innerHTML = "Scanned successfully!";
+      statusDiv.className = "success";
+
+      // Save to memory
+      const timestamp = getFormattedDate();
+      scannedItems.unshift({ time: timestamp, code: decodedText }); // Add to top of list
+
+      // Update UI List
+      let li = document.createElement("li");
+      li.innerHTML = `<span>${decodedText}</span> <span class="time-stamp">${timestamp}</span>`;
+      document.getElementById("list").prepend(li);
+      document.getElementById("scan-count").innerText = scannedItems.length;
+
+      // Reset scanner quickly for next item
+      setTimeout(() => { 
+        isProcessing = false; 
+        lastScanned = ""; 
+        statusDiv.innerHTML = "Ready for next scan..."; 
+        statusDiv.className = "";
+      }, 1500); 
+    }
+
+    // Set up the QR Scanner
+    let html5QrcodeScanner = new Html5QrcodeScanner(
+      "reader",
+      { fps: 10, qrbox: {width: 250, height: 250} },
+      false);
+    html5QrcodeScanner.render(onScanSuccess);
+
+    // Generate and download the CSV file for Excel
+    function downloadExcel() {
+      if (scannedItems.length === 0) {
+        alert("Please scan some items first.");
+        return;
+      }
+
+      // Create CSV Headers
+      let csvContent = "Date & Time,Scanned Code\n";
+      
+      // Add data rows
+      scannedItems.forEach(item => {
+        csvContent += `"${item.time}","${item.code}"\n`;
+      });
+
+      // Create a downloadable file
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", "Consumables_Log.csv");
+      link.style.display = "none";
+      
+      // Trigger download
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  </script>
+</body>
+</html>
